@@ -16,3 +16,6 @@ bonus/frontend/dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local study guide (keep out of repo)
+DEFENSE_STUDY_GUIDE.md

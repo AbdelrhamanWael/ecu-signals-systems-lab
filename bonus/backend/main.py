@@ -20,19 +20,22 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, ImageDraw
 from pydantic import BaseModel
 
-# Point sys.path to workspace root so we import assignment.py directly
+# Point sys.path to workspace root (two levels up from bonus/backend/main.py)
+# so we import assignment.py directly with zero duplicated math.
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 import assignment  # noqa: E402
 
+# Initialize FastAPI application metadata
 app = FastAPI(
     title="ECU Signals & Systems Lab API",
     description="Interactive Signal Processing & 2D CNN Edge Detection API powered by assignment.py",
     version="1.0.0",
 )
 
+# Allow cross-origin requests from the local Vite dev/preview server (and preflight OPTIONS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -41,12 +44,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Standard 3x3 4-neighbour Laplacian kernel from Question 5
 L4_KERNEL = [
     [0, 1, 0],
     [1, -4, 1],
     [0, 1, 0],
 ]
 
+# Standard 3x3 8-neighbour Laplacian kernel from Question 6 (captures diagonal edges too)
 L8_KERNEL = [
     [1, 1, 1],
     [1, -8, 1],
@@ -55,12 +60,13 @@ L8_KERNEL = [
 
 
 def _generate_sample_image(sample_name: str, size: int = 96) -> Image.Image:
-    """Generate crisp synthetic test images with clear horizontal, vertical, and diagonal edges."""
+    """Generate crisp synthetic grayscale test images with horizontal, vertical, and diagonal edges."""
+    # Start with a dark charcoal 8-bit grayscale canvas ("L" mode, background intensity 24)
     img = Image.new("L", (size, size), color=24)
     draw = ImageDraw.Draw(img)
 
     if sample_name == "geometric":
-        # High-contrast geometric shapes: rectangle, circle, triangle, step bars
+        # High-contrast geometric shapes: rectangle, circle, triangle, and horizontal step bars
         draw.rectangle([10, 10, 42, 42], fill=235, outline=255)
         draw.ellipse([52, 12, 84, 44], fill=190, outline=255)
         draw.polygon([(14, 84), (44, 52), (44, 84)], fill=220)
@@ -68,7 +74,7 @@ def _generate_sample_image(sample_name: str, size: int = 96) -> Image.Image:
             shade = 240 if idx % 2 == 0 else 60
             draw.rectangle([52, y, 86, y + 4], fill=shade)
     elif sample_name == "diagonal_star":
-        # Radial starburst + diagonal grid to highlight L4 vs L8 diagonal response
+        # Radial starburst + border frame to highlight L4 vs L8 diagonal sensitivity
         cx, cy = size // 2, size // 2
         for angle_deg in range(0, 180, 15):
             rad = math.radians(angle_deg)
@@ -78,17 +84,17 @@ def _generate_sample_image(sample_name: str, size: int = 96) -> Image.Image:
         draw.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], fill=20, outline=245, width=2)
         draw.rectangle([6, 6, size - 7, size - 7], outline=200, width=2)
     elif sample_name == "architecture":
-        # Architectural silhouette with towers, pitched roof, arch, and window grid
+        # Architectural silhouette with towers, pitched roofs, window grid, and arched doorway
         draw.rectangle([0, 76, size, size], fill=200)
         draw.rectangle([14, 34, 40, 76], fill=220)
         draw.polygon([(12, 34), (27, 14), (42, 34)], fill=245)
         draw.rectangle([40, 22, 80, 76], fill=175)
         draw.polygon([(40, 22), (60, 8), (80, 22)], fill=235)
-        # Windows
+        # Draw dark windows across the right tower
         for wy in range(30, 62, 12):
             for wx in range(47, 75, 10):
                 draw.rectangle([wx, wy, wx + 5, wy + 7], fill=30)
-        # Arched doorway
+        # Draw arched doorway on the left tower
         draw.rectangle([21, 56, 33, 76], fill=25)
         draw.pieslice([21, 50, 33, 62], 180, 360, fill=25)
     else:
@@ -98,7 +104,7 @@ def _generate_sample_image(sample_name: str, size: int = 96) -> Image.Image:
 
 
 def _array_to_base64_png(arr: np.ndarray) -> str:
-    """Encode a uint8 HxW or HxWx3 numpy array as a Base64 PNG data URL."""
+    """Encode a uint8 HxW (grayscale) or HxWx3 (RGB) NumPy array as a Base64 PNG data URL."""
     pil_img = Image.fromarray(arr.astype(np.uint8))
     buf = io.BytesIO()
     pil_img.save(buf, format="PNG")
@@ -107,9 +113,10 @@ def _array_to_base64_png(arr: np.ndarray) -> str:
 
 
 def _normalize_abs_edge_map(matrix: List[List[float]]) -> str:
-    """Normalize absolute edge magnitudes to crisp 0-255 grayscale PNG."""
+    """Take absolute edge magnitudes and scale linearly to [0, 255] grayscale PNG."""
     arr = np.abs(np.array(matrix, dtype=np.float64))
     max_val = float(np.max(arr))
+    # Avoid division by zero on completely flat images
     if max_val > 1e-9:
         scaled = np.clip((arr / max_val) * 255.0, 0, 255)
     else:
@@ -118,18 +125,18 @@ def _normalize_abs_edge_map(matrix: List[List[float]]) -> str:
 
 
 def _normalize_signed_map(matrix: List[List[float]], ref_max: float) -> str:
-    """Render signed pre-ReLU values: negative=teal, zero=charcoal, positive=vermilion/white."""
+    """Render signed pre-ReLU responses as RGB: negative=teal, zero=charcoal, positive=orange."""
     arr = np.array(matrix, dtype=np.float64)
     h, w = arr.shape
     rgb = np.zeros((h, w, 3), dtype=np.uint8)
     scale = ref_max if ref_max > 1e-9 else 1.0
+    # Normalize signed values into [-1, 1] using shared max magnitude so Before/After ReLU match scale
     norm = np.clip(arr / scale, -1.0, 1.0)
 
     pos = np.clip(norm, 0.0, 1.0)
     neg = np.clip(-norm, 0.0, 1.0)
 
-    # Base charcoal (#141517) -> positive glows Signal Vermilion (#E84A1B) to warm white
-    # Negative glows Oscilloscope Teal (#0E7C6B) to bright cyan-teal
+    # Base charcoal (20, 21, 23): positive responses shift toward orange, negative toward teal
     rgb[..., 0] = np.clip(20 + pos * 235 - neg * 6, 0, 255)
     rgb[..., 1] = np.clip(21 + pos * 110 + neg * 155, 0, 255)
     rgb[..., 2] = np.clip(23 + pos * 45 + neg * 135, 0, 255)
@@ -137,11 +144,12 @@ def _normalize_signed_map(matrix: List[List[float]], ref_max: float) -> str:
 
 
 def _normalize_relu_map(matrix: List[List[float]], ref_max: float) -> str:
-    """Render post-ReLU values: clamped zeros=charcoal, positive=Signal Vermilion glow."""
+    """Render post-ReLU responses as RGB: clamped zeros=charcoal, positive activations=orange."""
     arr = np.array(matrix, dtype=np.float64)
     h, w = arr.shape
     rgb = np.zeros((h, w, 3), dtype=np.uint8)
     scale = ref_max if ref_max > 1e-9 else 1.0
+    # Post-ReLU values are >= 0; normalize against the same ref_max for direct visual comparison
     pos = np.clip(arr / scale, 0.0, 1.0)
 
     rgb[..., 0] = np.clip(20 + pos * 235, 0, 255)
@@ -150,6 +158,7 @@ def _normalize_relu_map(matrix: List[List[float]], ref_max: float) -> str:
     return _array_to_base64_png(rgb)
 
 
+# Health check endpoint confirming assignment.py is loaded and listing all exposed functions
 @app.get("/api/health")
 def health_check():
     return {
@@ -176,6 +185,7 @@ def health_check():
     }
 
 
+# Bonus Endpoint: Real-Image Edge Detection (L4 vs L8) & 2D CNN ReLU Visualization
 @app.post("/api/bonus/image-edge-detection")
 async def image_edge_detection(
     file: Optional[UploadFile] = File(None),
@@ -184,6 +194,7 @@ async def image_edge_detection(
     bias: float = Form(0.0),
     max_size: int = Form(96),
 ):
+    # Step 1: Load either an uploaded PNG/JPG image (converted to grayscale "L") or a built-in sample
     if file is not None:
         raw_bytes = await file.read()
         try:
@@ -195,6 +206,7 @@ async def image_edge_detection(
     else:
         pil_img = _generate_sample_image("diagonal_star", size=96)
 
+    # Step 2: Safely resize so max dimension <= 120px, keeping pure-Python 4-loop filtering real-time
     clamped_max = min(max(max_size, 32), 120)
     w, h = pil_img.size
     if max(w, h) > clamped_max:
@@ -203,6 +215,7 @@ async def image_edge_detection(
         new_h = max(16, int(round(h * scale)))
         pil_img = pil_img.resize((new_w, new_h), Image.Resampling.BILINEAR)
 
+    # Step 3: Parse user-supplied 3x3 CNN kernel or default to Q7's vertical-edge detector
     if kernel_json:
         try:
             custom_kernel = json.loads(kernel_json)
@@ -214,18 +227,23 @@ async def image_edge_detection(
     else:
         custom_kernel = [[1.0, 0.0, -1.0], [1.0, 0.0, -1.0], [1.0, 0.0, -1.0]]
 
+    # Step 4: Convert grayscale image to a 2D Python list of ints for assignment.py
     img_arr = np.array(pil_img, dtype=np.uint8)
     img_2d = img_arr.tolist()
     H, W = len(img_2d), len(img_2d[0])
 
+    # Step 5: Execute core assignment.py 2D functions and measure pure-Python runtime
     t0 = time.perf_counter()
     out_l4 = assignment.laplacian_filter(img_2d, L4_KERNEL)
     out_l8 = assignment.laplacian_filter(img_2d, L8_KERNEL)
+    # Pre-ReLU map reuses assignment.laplacian_filter (valid 3x3 cross-correlation) + bias
     raw_conv = assignment.laplacian_filter(img_2d, custom_kernel)
     before_relu = [[val + bias for val in row] for row in raw_conv]
+    # Post-ReLU map calls assignment.conv2d_relu directly
     after_relu = assignment.conv2d_relu(img_2d, custom_kernel, bias)
     runtime_ms = (time.perf_counter() - t0) * 1000.0
 
+    # Step 6: Verify output dimensions using assignment.output_size (Q6) and compute L4 vs L8 metrics
     out_h = assignment.output_size(H, 3, 1)
     out_w = assignment.output_size(W, 3, 1)
 
@@ -236,6 +254,7 @@ async def image_edge_detection(
 
     max_abs_conv = float(max((abs(v) for row in before_relu for v in row), default=1.0))
 
+    # Step 7: Return Base64 PNGs for all 5 visual stages + quantitative comparison metrics
     return {
         "images": {
             "original": _array_to_base64_png(img_arr),
@@ -267,12 +286,14 @@ class Q1Q2Request(BaseModel):
     check_omega: float = math.pi / 2
 
 
+# Lab Endpoint (Q1 & Q2): 1D Convolution, Cross-Correlation, DTFT Spectrum, and Convolution Theorem
 @app.post("/api/lab/q1-q2")
 def lab_q1_q2(req: Q1Q2Request):
     y_conv = assignment.conv_full(req.x, req.h)
     y_np = np.convolve(req.x, req.h).tolist() if req.x and req.h else []
     y_corr = assignment.cross_corr_valid(req.x, req.w)
 
+    # Sample DTFT across [-pi, pi] using assignment.dtft and assignment.magnitude_phase
     omegas = np.linspace(-math.pi, math.pi, max(17, min(req.omega_samples, 513))).tolist()
     dtft_curve = []
     for om in omegas:
@@ -284,6 +305,7 @@ def lab_q1_q2(req: Q1Q2Request):
             "phase_deg": round(phase, 3),
         })
 
+    # Verify Convolution Theorem: DTFT(x * h) == DTFT(x) * DTFT(h) at check_omega
     zy = assignment.dtft(y_conv, req.check_omega)
     zx_chk = assignment.dtft(req.x, req.check_omega)
     zh_chk = assignment.dtft(req.h, req.check_omega)
@@ -317,6 +339,7 @@ class Q3Request(BaseModel):
     clock_hz: float = 1_000_000.0
 
 
+# Lab Endpoint (Q3): DAC Output, Step Size Recovery, Full Scale, and 10-bit Digital-Ramp ADC
 @app.post("/api/lab/q3")
 def lab_q3(req: Q3Request):
     if not req.dac_bits or any(c not in "01" for c in req.dac_bits):
@@ -360,6 +383,7 @@ class Q4Q7Request(BaseModel):
     conv_k: int = 3
 
 
+# Lab Endpoint (Q4 & Q7): Conv1D Output Length, Receptive Field, Step Response Curve, and Conv2D Params
 @app.post("/api/lab/q4-q7")
 def lab_q4_q7(req: Q4Q7Request):
     out_len = assignment.conv1d_out_len(req.L, req.K, P=req.P, S=req.S, D=req.D)
@@ -367,6 +391,7 @@ def lab_q4_q7(req: Q4Q7Request):
     rf_ms = assignment.receptive_time_ms(rf, req.fs) if req.fs > 0 else 0.0
     params = assignment.conv2d_params(req.c_in, req.c_out, req.conv_k)
 
+    # Evaluate continuous-time step response from t = -0.5 (causal 0 region) up to t_max
     t_vals = np.linspace(-0.5, max(0.5, req.t_max), 81).tolist()
     step_curve = [
         {"t": round(t, 3), "y": round(assignment.step_response(t, req.a), 6)}
