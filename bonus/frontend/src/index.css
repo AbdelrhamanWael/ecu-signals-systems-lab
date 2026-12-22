@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-canvas: #F5F4F0;
+  --color-panel: #FFFFFF;
+  --color-border: #D8D6CE;
+  --color-ink: #141517;
+  --color-muted: #5C5F66;
+  --color-vermilion: #E84A1B;
+  --color-teal: #0E7C6B;
+}
+
+@layer base {
+  body {
+    background-color: #F5F4F0;
+    background-image: radial-gradient(#D8D6CE 1px, transparent 1px);
+    background-size: 16px 16px;
+    color: #141517;
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.instrument-panel {
+  background-color: #FFFFFF;
+  border: 1px solid #D8D6CE;
+}
+
+.mono-readout {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
