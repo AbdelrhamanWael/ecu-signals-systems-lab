@@ -1,34 +1,57 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-canvas: #F5F4F0;
+  --font-sans: "Fira Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, monospace;
+  --color-canvas: #F8FAFC;
   --color-panel: #FFFFFF;
-  --color-border: #D8D6CE;
-  --color-ink: #141517;
-  --color-muted: #5C5F66;
-  --color-vermilion: #E84A1B;
-  --color-teal: #0E7C6B;
+  --color-border: #E2E8F0;
+  --color-ink: #1E293B;
+  --color-muted: #475569;
+  --color-primary: #2563EB;
+  --color-accent: #EA580C;
+  --color-teal: #0D9488;
 }
 
 @layer base {
   body {
-    background-color: #F5F4F0;
-    background-image: radial-gradient(#D8D6CE 1px, transparent 1px);
-    background-size: 16px 16px;
-    color: #141517;
-    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    background-color: #F8FAFC;
+    background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+    background-size: 20px 20px;
+    color: #1E293B;
+    font-family: "Fira Sans", ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  label:focus-visible {
+    outline: 2px solid #2563EB;
+    outline-offset: 2px;
   }
 }
 
 .instrument-panel {
   background-color: #FFFFFF;
-  border: 1px solid #D8D6CE;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.instrument-panel:hover {
+  border-color: #CBD5E1;
 }
 
 .mono-readout {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: "Fira Code", ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -81,7 +81,7 @@ python -m venv .venv
 # source .venv/bin/activate
 
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+uvicorn main:app --reload --port 8001
 ```
 
 ### 2. Start the React + Vite Frontend
@@ -92,7 +92,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser. Vite automatically proxies `/api/*` requests to `http://127.0.0.1:8000`.
+Open **http://localhost:5173** in your browser. Vite automatically proxies `/api/*` requests to `http://127.0.0.1:8001`.
 
 ### Bonus Features
 - **Real-Image Edge Detection & 2D CNN ReLU Visualization:** Upload any PNG/JPG or select built-in test signals (`Diagonal Starburst`, `Geometric Shapes`, `Architectural Silhouette`), edit the $3\times3$ kernel matrix & bias live, and inspect **Original**, **$L_4$**, **$L_8$**, **Before ReLU**, and **After ReLU** outputs with an interactive split-screen comparator.

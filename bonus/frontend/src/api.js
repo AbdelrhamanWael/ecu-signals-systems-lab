@@ -1,16 +1,36 @@
-const API_BASE = "";
+const ENV_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const DIRECT_BACKEND_FALLBACK = "http://127.0.0.1:8001";
+
+async function parseError(res) {
+  let detail = `HTTP ${res.status} ${res.statusText || ""}`.trim();
+  try {
+    const data = await res.json();
+    detail = data.detail || detail;
+  } catch {
+    // ignore non-JSON error body
+  }
+  return detail;
+}
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, options);
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const primaryUrl = `${ENV_BASE}${normalizedPath}`;
+
+  let res = await fetch(primaryUrl, options);
+
+  // If a static server (e.g., preview without proxy) returns 405/404 on /api/*,
+  // automatically retry directly against the local FastAPI backend.
+  if (!ENV_BASE && (res.status === 405 || res.status === 404)) {
     try {
-      const data = await res.json();
-      detail = data.detail || detail;
+      const fallbackRes = await fetch(`${DIRECT_BACKEND_FALLBACK}${normalizedPath}`, options);
+      res = fallbackRes;
     } catch {
-      // ignore json parse error
+      // Keep original response if direct backend is unreachable
     }
-    throw new Error(detail);
+  }
+
+  if (!res.ok) {
+    throw new Error(await parseError(res));
   }
   return res.json();
 }
