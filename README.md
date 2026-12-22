@@ -60,7 +60,17 @@ uv run --with numpy python assignment.py
 
 ## Part 2: Bonus Interactive Signal Lab (`bonus/`)
 
-### 1. Start the FastAPI Backend
+### Quick Launch (Windows)
+
+Double-click or run `start_lab.bat` from the repository root to automatically set up dependencies (if needed) and launch both the FastAPI backend and React frontend:
+
+```bat
+start_lab.bat
+```
+
+### Manual Setup
+
+#### 1. Start the FastAPI Backend
 
 ```bash
 cd bonus/backend
